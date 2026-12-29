@@ -7,7 +7,7 @@ This lab demonstrates an end-to-end attack-and-detection workflow inside a virtu
 The objective of the exercise is to simulate a realistic intrusion lifecycle from initial reconnaissance through post-exploitation file tampering, and then verify how Wazuh detects and records each stage using its authentication rules and File Integrity Monitoring (FIM) engine.
 
 | Phase | Lab Activity | MITRE ATT&CK Mapping |
-| :--- | :--- | :--- |
+| ----- | ----- | ----- |
 | Reconnaissance | Host discovery (`nmap -sn`) and port scanning (`nmap`) on `10.0.2.0/24` | Network Service Discovery (`T1046`) |
 | Credential Access | Manual SSH password-guessing attempts against port `22/tcp` | Brute Force: Password Guessing (`T1110.001`) |
 | Initial Access | Successful SSH login using unchanged default credentials (`kali`/`kali`) | Valid Accounts: Default Accounts (`T1078.001`) |
@@ -16,7 +16,7 @@ The objective of the exercise is to simulate a realistic intrusion lifecycle fro
 ### Lab Environment Summary
 
 | Component | Details |
-| :--- | :--- |
+| ----- | ----- |
 | Network Subnet | `10.0.2.0/24` (Netmask `255.255.255.0`) |
 | Attacker Interface & IP | `enp0s17` — `10.0.2.10` |
 | Victim Host IP | `10.0.2.15` (Kali Linux, SSH open on `22/tcp`) |
@@ -103,17 +103,17 @@ The unfiltered events timeline (37 hits) revealed the full sequence leading up t
 
 Inspecting individual alerts in the **Document Details** table view confirmed the exact source, user, and log evidence for the compromise:
 
-- **Login Session Opened (S11):** Logged via the `pam` decoder (`predecoder.program_name: sshd-session`), recording `pam_unix(sshd:session): session opened for user kali(uid=1000) by kali(uid=0)`.
+* **Login Session Opened (S11):** Logged via the `pam` decoder (`predecoder.program_name: sshd-session`), recording `pam_unix(sshd:session): session opened for user kali(uid=1000) by kali(uid=0)`.
 
 
 *Caption (S11): Individual Document Details table for the `PAM: Login session opened` event confirming an active SSH session for user `kali`.*
 
-- **SSH Authentication Failed (S12):** Logged via the `sshd` decoder with `data.dstuser: kali`, `data.srcip: 10.0.2.10`, `data.srcport: 60450`, and `rule.firedtimes: 6`, showing `Failed password for kali from 10.0.2.10 port 60450 ssh2`.
+* **SSH Authentication Failed (S12):** Logged via the `sshd` decoder with `data.dstuser: kali`, `data.srcip: 10.0.2.10`, `data.srcport: 60450`, and `rule.firedtimes: 6`, showing `Failed password for kali from 10.0.2.10 port 60450 ssh2`.
 
 
 *Caption (S12): Individual Document Details table for an `sshd: authentication failed` event, attributing the failed login attempts to attacker IP `10.0.2.10`.*
 
-- **SSH Authentication Success (S13):** Logged via the `sshd` decoder from the same attacker IP and source port (`10.0.2.10`, port `60450`), recording `Accepted password for kali from 10.0.2.10 port 60450 ssh2`.
+* **SSH Authentication Success (S13):** Logged via the `sshd` decoder from the same attacker IP and source port (`10.0.2.10`, port `60450`), recording `Accepted password for kali from 10.0.2.10 port 60450 ssh2`.
 
 
 *Caption (S13): Individual Document Details table for the `sshd: authentication success` event proving the attacker at `10.0.2.10` successfully authenticated as `kali`.*
@@ -133,7 +133,7 @@ Drilling into the `Integrity checksum changed.` alert (Rule `550`, `decoder.name
 Scrolling through the Document Details table revealed the exact cryptographic before-and-after hashes and metadata, mapped to MITRE ATT&CK `T1565.001` (*Stored Data Manipulation*, Tactic: *Impact*):
 
 | Attribute | Before Tampering | After Tampering |
-| :--- | :--- | :--- |
+| ----- | ----- | ----- |
 | File Path | `/home/kali/fim_test/secret.txt` | `/home/kali/fim_test/secret.txt` |
 | Inode | `664036` | `664086` |
 | Modification Time (`mtime`) | `Dec 28, 2026 @ 21:32:34.000` | `Dec 28, 2026 @ 21:57:08.000` |
@@ -153,8 +153,11 @@ Finally, the **Discover** view displayed the raw `wazuh-alerts-*` log entries co
 This lab successfully simulated and detected a complete attack kill chain inside a virtual SOC environment:
 
 1. **Discovery:** The attacker enumerated the `10.0.2.0/24` subnet with `nmap`, locating the victim at `10.0.2.15` and identifying an exposed SSH service on port `22/tcp`.
+
 2. **Brute Force and Default Credential Exploitation:** Five failed SSH password attempts were followed by a successful sixth login exploiting the unchanged default `kali`/`kali` credential.
+
 3. **Unauthorized Access and File Tampering:** After logging in, the attacker located `/home/kali/fim_test/secret.txt`, read its contents, and overwrote the file with a compromise message.
+
 4. **SOC Detection:** Wazuh detected both phases of the intrusion—capturing the authentication failures and brute-force pattern through its SSH/PAM/syslog rules (`5760`, `5557`, `5503`, `2502`) and catching the unauthorized file modification in real time via File Integrity Monitoring (`syscheck` Rule `550`), complete with before-and-after cryptographic hashes.
 
 A key takeaway from this exercise is that while Wazuh's authentication rules reliably caught the repeated login failures and brute-force pattern, **Wazuh did not raise a high-severity alert on the successful login itself**. Because a login using valid credentials looks normal to standard rules (recorded only as a low-severity Level 3 informational event), defenders must pair Wazuh monitoring with strong credential hygiene—eliminating default passwords, enforcing SSH key-based authentication, and writing custom correlation rules to flag successful logins that immediately follow multiple authentication failures.
