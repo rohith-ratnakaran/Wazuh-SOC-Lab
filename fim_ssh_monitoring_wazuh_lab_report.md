@@ -27,7 +27,7 @@ The objective of the exercise is to simulate a realistic intrusion lifecycle fro
 
 Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting dashboard was checked to establish a clean baseline. With the dashboard scoped to the monitored host (`manager.name: kali`), both **Authentication failure** and **Authentication success** counters stood at `0` (with `0` Level 12 or above alerts). Recording this starting state ensures that every authentication alert observed later in the lab can be attributed directly to the simulated attack.
 
-(screenshots/s1.png)
+!(screenshots/s1.png)
 *Caption (S1): Wazuh Threat Hunting dashboard prior to the attack, showing zero authentication failures and zero authentication successes to establish a clean baseline.*
 
 ## Section 2: Reconnaissance and Attack (Attacker Side)
@@ -36,7 +36,7 @@ Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting 
 
 The attack phase began by verifying the attacker's own network configuration using `ifconfig enp0s17`, confirming the assigned IP address `10.0.2.10` on the `10.0.2.0/24` subnet. Next, a ping sweep (`nmap -sn 10.0.2.0/24`) was executed to discover active hosts on the network, identifying the victim Kali machine at `10.0.2.15`. A subsequent port scan (`nmap 10.0.2.15`) revealed that port `22/tcp` (`ssh`)—along with `443/tcp` (`https`)—was open on the victim host, presenting SSH as a viable entry vector.
 
-[screenshots/s2.png]
+![screenshots/s2.png]
 *Caption (S2): Attacker terminal output showing `ifconfig enp0s17` (`10.0.2.10`), an `nmap -sn 10.0.2.0/24` ping sweep discovering `10.0.2.15`, and a port scan confirming SSH (`22/tcp`) is open.*
 
 ### Connectivity Verification and SSH Brute-Force Attack
