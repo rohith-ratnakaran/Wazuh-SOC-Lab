@@ -2,9 +2,9 @@
 
 ## Overview
 
-This lab demonstrates an end-to-end attack-and-detection workflow inside a virtual Security Operations Center (SOC) environment. The lab setup consists of a Kali Linux virtual machine with Wazuh installed—acting as both the attacker platform and the SOC monitoring point—and a second virtual machine serving as the victim host, both residing on the same `10.0.2.0/24` local network.
+This lab demonstrates an end-to-end attack-and-detection workflow inside a virtual Security Operations Center (SOC) environment. The lab setup consists of two virtual machines on the same `10.0.2.0/24` local network: a Kali Linux virtual machine (`10.0.2.15`) serving as the victim host with Wazuh installed for security monitoring, and a separate virtual machine (`10.0.2.10`) serving as the attacker.
 
-The objective of the exercise is to simulate a realistic intrusion lifecycle from initial reconnaissance through post-exploitation file tampering, and then verify how Wazuh detects and records each stage using its authentication rules and File Integrity Monitoring (FIM) engine.
+The objective of the exercise is to simulate a realistic intrusion lifecycle from the separate attacker VM against the Kali Linux victim, from initial reconnaissance through post-exploitation file tampering, and then verify how Wazuh—installed on the victim Kali machine—detects and records each stage using its authentication rules and File Integrity Monitoring (FIM) engine.
 
 | Phase | Lab Activity | MITRE ATT&CK Mapping |
 | ----- | ----- | ----- |
@@ -18,14 +18,14 @@ The objective of the exercise is to simulate a realistic intrusion lifecycle fro
 | Component | Details |
 | ----- | ----- |
 | Network Subnet | `10.0.2.0/24` (Netmask `255.255.255.0`) |
-| Attacker Interface & IP | `enp0s17` — `10.0.2.10` |
-| Victim Host IP | `10.0.2.15` (Kali Linux, SSH open on `22/tcp`) |
+| Attacker VM Interface & IP | `enp0s17` — `10.0.2.10` |
+| Victim Host IP | `10.0.2.15` (Kali Linux with Wazuh installed; SSH open on `22/tcp`) |
 | Monitoring Platform | Wazuh Manager & Dashboard (`manager.name: kali`, `agent.id: 000`) |
 | Monitored Target File | `/home/kali/fim_test/secret.txt` (FIM `realtime` mode) |
 
 ## Section 1: Baseline
 
-Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting dashboard was checked to establish a clean baseline. With the dashboard scoped to the monitored host (`manager.name: kali`), both **Authentication failure** and **Authentication success** counters stood at `0` (with `0` Level 12 or above alerts). Recording this starting state ensures that every authentication alert observed later in the lab can be attributed directly to the simulated attack.
+Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting dashboard on the victim Kali machine was checked to establish a clean baseline. With the dashboard scoped to the monitored host (`manager.name: kali`), both **Authentication failure** and **Authentication success** counters stood at `0` (with `0` Level 12 or above alerts). Recording this starting state ensures that every authentication alert observed later in the lab can be attributed directly to the simulated attack.
 
 ![Screenshot S1](screenshots/s1.png)
 
@@ -35,7 +35,7 @@ Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting 
 
 ### Host Discovery and Service Enumeration
 
-The attack phase began by verifying the attacker's own network configuration using `ifconfig enp0s17`, confirming the assigned IP address `10.0.2.10` on the `10.0.2.0/24` subnet. Next, a ping sweep (`nmap -sn 10.0.2.0/24`) was executed to discover active hosts on the network, identifying the victim Kali machine at `10.0.2.15`. A subsequent port scan (`nmap 10.0.2.15`) revealed that port `22/tcp` (`ssh`)—along with `443/tcp` (`https`)—was open on the victim host, presenting SSH as a viable entry vector.
+The attack phase began on the separate attacker VM by verifying its network configuration using `ifconfig enp0s17`, confirming the assigned IP address `10.0.2.10` on the `10.0.2.0/24` subnet. Next, a ping sweep (`nmap -sn 10.0.2.0/24`) was executed from the attacker VM to discover active hosts on the network, identifying the victim Kali machine (with Wazuh installed) at `10.0.2.15`. A subsequent port scan (`nmap 10.0.2.15`) revealed that port `22/tcp` (`ssh`)—along with `443/tcp` (`https`)—was open on the victim host, presenting SSH as a viable entry vector.
 
 ![Screenshot S2](screenshots/s2.png)
 
@@ -43,7 +43,7 @@ The attack phase began by verifying the attacker's own network configuration usi
 
 ### Connectivity Verification and SSH Brute-Force Attack
 
-A `ping` test to `10.0.2.15` confirmed stable network reachability with 4 packets transmitted, 4 received, and `0%` packet loss. The attacker then performed six manual SSH login attempts (`ssh kali@10.0.2.15`). The first five attempts failed with `Permission denied` errors across two SSH sessions, while the sixth attempt succeeded.
+From the separate attacker VM (`10.0.2.10`), a `ping` test to the victim Kali machine (`10.0.2.15`) confirmed stable network reachability with 4 packets transmitted, 4 received, and `0%` packet loss. The attacker then performed six manual SSH login attempts (`ssh kali@10.0.2.15`). The first five attempts failed with `Permission denied` errors across two SSH sessions, while the sixth attempt succeeded.
 
 Critically, access was gained using the default Kali Linux credentials (`kali` as both username and password). Leaving default credentials unchanged on an exposed remote-access service is a **critical security vulnerability**, as attackers routinely test default username-and-password pairs before resorting to larger wordlists.
 
@@ -53,7 +53,7 @@ Critically, access was gained using the default Kali Linux credentials (`kali` a
 
 ### Post-Exploitation Discovery and Unauthorized File Access
 
-After gaining shell access as `kali`, the attacker checked the current working directory (`pwd` returning `/home/kali`) and listed its contents (`ls`), locating a directory named `fim_test`. Navigating into the directory (`cd fim_test`) and listing its contents revealed a file named `secret.txt`. Reading the file with `cat secret.txt` exposed its original contents, which included a placeholder name (`Rohith Ratnakaran`) and a fake social media password (`123345`).
+After gaining SSH shell access to the victim Kali machine as `kali`, the attacker checked the current working directory (`pwd` returning `/home/kali`) and listed its contents (`ls`), locating a directory named `fim_test`. Navigating into the directory (`cd fim_test`) and listing its contents revealed a file named `secret.txt`. Reading the file with `cat secret.txt` exposed its original contents, which included a placeholder name (`Rohith Ratnakaran`) and a fake social media password (`123345`).
 
 ![Screenshot S4](screenshots/s4.png)
 
@@ -77,7 +77,7 @@ Running `cat secret.txt` immediately afterward confirmed that the original conte
 
 ### Authentication Failure Overview and Rule Filtering
 
-Switching to the Wazuh SOC dashboard after the intrusion, the **Threat Hunting** overview filtered on `Authentication failure` recorded **16 total authentication failures** (spanning Rule Levels 5 and 10), mapped to the MITRE ATT&CK techniques **Password Guessing**, **SSH**, and **Brute Force**.
+On the victim Kali machine, the Wazuh SOC dashboard was opened after the intrusion. The **Threat Hunting** overview filtered on `Authentication failure` recorded **16 total authentication failures** (spanning Rule Levels 5 and 10), mapped to the MITRE ATT&CK techniques **Password Guessing**, **SSH**, and **Brute Force**.
 
 ![Screenshot S6](screenshots/s6.png)
 
@@ -133,7 +133,7 @@ Inspecting individual alerts in the **Document Details** table view confirmed th
 
 ### File Integrity Monitoring (FIM) Detection
 
-Navigating to the **File Integrity Monitoring** module (`rule.groups: syscheck`) confirmed that Wazuh detected the unauthorized modification of `/home/kali/fim_test/secret.txt`. The FIM events list logged `Integrity checksum changed.` (Rule `550`, Level 7) alongside related `File deleted.` (Rule `553`, Level 7) and `File added to the system.` (Rule `554`, Level 5) events in `/home/kali/fim_test`.
+On the victim Kali machine, navigating to the **File Integrity Monitoring** module (`rule.groups: syscheck`) confirmed that Wazuh detected the unauthorized modification of `/home/kali/fim_test/secret.txt`. The FIM events list logged `Integrity checksum changed.` (Rule `550`, Level 7) alongside related `File deleted.` (Rule `553`, Level 7) and `File added to the system.` (Rule `554`, Level 5) events in `/home/kali/fim_test`.
 
 ![Screenshot S14](screenshots/s14.png)
 
