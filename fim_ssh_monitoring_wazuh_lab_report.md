@@ -27,7 +27,7 @@ The objective of the exercise is to simulate a realistic intrusion lifecycle fro
 
 Before starting any reconnaissance or attack activity, the Wazuh Threat Hunting dashboard was checked to establish a clean baseline. With the dashboard scoped to the monitored host (`manager.name: kali`), both **Authentication failure** and **Authentication success** counters stood at `0` (with `0` Level 12 or above alerts). Recording this starting state ensures that every authentication alert observed later in the lab can be attributed directly to the simulated attack.
 
-[screenshots/s1.png]
+(screenshots/s1.png)
 *Caption (S1): Wazuh Threat Hunting dashboard prior to the attack, showing zero authentication failures and zero authentication successes to establish a clean baseline.*
 
 ## Section 2: Reconnaissance and Attack (Attacker Side)
